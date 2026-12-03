@@ -16,6 +16,8 @@ Las reglas de `.cursor/rules/` y este índice se generan desde la fuente única 
   - Aplica a: bajo demanda
 - **[soft-skill](.cursor/rules/soft-skill.mdc)** — Premium craft and motion for marketing/landing/auth branded surfaces: variance archetypes, nested bezels (marketing only), haptic CTAs, fluid easing. Defers to frontend-conventions + shadcn/Tailwind/Lucide/framer-motion on product UI. Source distilled from Leonxlnx/taste-skill soft-skill.
   - Aplica a: bajo demanda
+- **[suite-docs-sync](.cursor/rules/suite-docs-sync.mdc)** — Mantener al día Ayuda (UI) y Docs técnicas (arquitectura) cuando se crea o modifica código de la Suite; ambas viven en frontend-business-suite.
+  - Aplica a: `app/**`, `components/**`, `lib/navigation/**`, `lib/hooks/useAllowed.ts`, `lib/app-suite/**`, `lib/data/appSuiteApps.ts`, `lib/docs/**`, `lib/help/**`, `content/docs/**`, `content/help/**`
 - **[taste-skill](.cursor/rules/taste-skill.mdc)** — Anti-slop design for landing, marketing, auth/public branded pages, and redesigns. Infer brief + dials; avoid AI-template aesthetics. NOT for dense product/dashboard UI (billing tables, ops, sidebar forms) — those follow frontend-conventions. Source distilled from Leonxlnx/taste-skill.
   - Aplica a: bajo demanda
 <!-- END:agent-rules-index -->

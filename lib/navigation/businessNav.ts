@@ -22,7 +22,10 @@ import {
   Truck,
   UserCog,
   Database,
+  Library,
+  CircleHelp,
 } from "lucide-react";
+import { isDeveloperDocsEnabled } from "@/lib/docs/env";
 
 /** Permiso requerido para mostrar un ítem del menú de negocio. */
 export type NavPermission =
@@ -139,6 +142,26 @@ export function buildBusinessTopItems(
         icon: LayoutGrid,
         permission: "negocio:ver",
       },
+      {
+        id: "help",
+        href: `/${businessId}/help`,
+        label: "Ayuda",
+        icon: CircleHelp,
+        permission: "negocio:ver",
+        matchPrefix: true,
+      },
+      ...(isDeveloperDocsEnabled()
+        ? [
+            {
+              id: "docs",
+              href: `/${businessId}/docs`,
+              label: "Docs técnicas",
+              icon: Library,
+              permission: "negocio:ver" as const,
+              matchPrefix: true,
+            },
+          ]
+        : []),
     ],
     perms,
     installedApps
@@ -335,6 +358,24 @@ export function buildSystemNavItems(): NavItem[] {
       label: "Dashboard",
       icon: Home,
     },
+    {
+      id: "help",
+      href: "/help",
+      label: "Ayuda",
+      icon: CircleHelp,
+      matchPrefix: true,
+    },
+    ...(isDeveloperDocsEnabled()
+      ? [
+          {
+            id: "docs",
+            href: "/docs",
+            label: "Docs técnicas",
+            icon: Library,
+            matchPrefix: true,
+          } satisfies NavItem,
+        ]
+      : []),
   ];
 }
 

@@ -25,9 +25,11 @@ type SectionTabLayoutProps = {
 export function SectionTabNav({
   children,
   variant,
+  className,
 }: {
   children: React.ReactNode;
   variant?: SectionTabVariant;
+  className?: string;
 }) {
   const contextVariant = useContext(SectionTabVariantContext);
   const resolvedVariant = variant ?? contextVariant;
@@ -37,8 +39,9 @@ export function SectionTabNav({
       className={cn(
         "flex flex-wrap",
         resolvedVariant === "line"
-          ? "gap-2 border-b border-border text-muted-foreground"
-          : "gap-1 border-b bg-muted/30"
+          ? "gap-1 border-b border-border text-muted-foreground sm:gap-2"
+          : "gap-1 border-b bg-muted/30",
+        className
       )}
     >
       {children}
@@ -50,10 +53,12 @@ export function SectionTabLink({
   href,
   children,
   variant,
+  className,
 }: {
   href: string;
   children: React.ReactNode;
   variant?: SectionTabVariant;
+  className?: string;
 }) {
   const pathname = usePathname();
   const contextVariant = useContext(SectionTabVariantContext);
@@ -64,10 +69,10 @@ export function SectionTabLink({
     <Link
       href={href}
       className={cn(
-        "px-1.5 md:px-3 text-xs md:text-sm font-medium transition-colors",
+        "inline-flex items-center px-1.5 md:px-3 text-xs md:text-sm font-medium transition-colors",
         resolvedVariant === "line"
           ? cn(
-            "-mb-px border-b-2 border-transparent py-1",
+            "-mb-px border-b-2 border-transparent py-2",
             isActive
               ? "border-primary text-foreground"
               : "text-muted-foreground hover:text-foreground"
@@ -77,7 +82,8 @@ export function SectionTabLink({
             isActive
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
-          )
+          ),
+        className
       )}
     >
       {children}

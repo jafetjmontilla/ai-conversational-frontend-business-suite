@@ -3,18 +3,26 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchApiV1, queries } from "@/lib/Fetching";
 import type { Attribute, Business, ProductCategory } from "@/lib/interfases";
 import { toast } from "sonner";
-import { Pencil, Plus, Sparkles, Tag, Trash2, X } from "lucide-react";
+import { MousePointerClick, Pencil, Plus, Sparkles, Tag, Trash2, X } from "lucide-react";
 import { useBusinessPermissions, useBusinessRole } from "@/lib/hooks/useAllowed";
 import { cn } from "@/lib/utils";
 import { ProductCategoriesImportDialog } from "@/components/business/ProductCategoriesImportDialog";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
+import { OfferingsEmptyState } from "@/components/offerings/OfferingsEmptyState";
+import { OfferingsListSkeleton } from "@/components/offerings/OfferingsListSkeleton";
+import {
+  OfferingsSidePanelEmpty,
+  OfferingsWorkspace,
+  OfferingsWorkspaceBody,
+  OfferingsWorkspaceHeader,
+} from "@/components/offerings/OfferingsWorkspace";
 
 const CATEGORY_TYPES = [
   { value: "producto", label: "Producto" },
@@ -213,15 +221,11 @@ export function CategoriesCatalogContent() {
 
   if (!canViewCurrentBusiness?.()) {
     return (
-      <div className="p-4 md:p-6 lg:p-8">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-muted-foreground">No tienes permiso para ver categorías.</p>
-            <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
-              Volver
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="rounded-xl border bg-card p-6">
+        <p className="text-muted-foreground">No tienes permiso para ver categorías.</p>
+        <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
+          Volver
+        </Button>
       </div>
     );
   }
@@ -231,20 +235,32 @@ export function CategoriesCatalogContent() {
     ? { duration: 0 }
     : { type: "tween" as const, duration: 0.3, ease: [0.32, 0.72, 0, 1] as const };
 
-  const renderFormCard = (options?: { className?: string; onClose?: () => void }) => (
-    <Card className={cn("flex h-full flex-col border-none", options?.className)}>
-      <CardHeader className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className={cn(options?.onClose && "pt-12 pb-2")}>
-            <CardTitle>{editingCategory ? "Editar categoría" : "Nueva categoría"}</CardTitle>
-            <CardDescription>
+  const renderFormPanel = (options?: { onClose?: () => void }) => {
+    if (!canEdit) {
+      return (
+        <OfferingsSidePanelEmpty
+          icon={MousePointerClick}
+          title="Solo lectura"
+          description="No tienes permiso para editar categorías."
+        />
+      );
+    }
+
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
+          <div className="min-w-0 space-y-0.5">
+            <h3 className="text-sm font-semibold">
+              {editingCategory ? "Editar categoría" : "Nueva categoría"}
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Clasifica productos y servicios. Opcionalmente vincula un atributo de precio para extras.
-            </CardDescription>
+            </p>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {canEdit && !editingCategory ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                <Sparkles className="h-4 w-4 mr-1" />
+          <div className="flex shrink-0 items-center gap-1">
+            {!editingCategory ? (
+              <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setImportOpen(true)}>
+                <Sparkles className="mr-1 h-3.5 w-3.5" />
                 IA
               </Button>
             ) : null}
@@ -253,7 +269,7 @@ export function CategoriesCatalogContent() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="shrink-0"
+                className="h-8 w-8 shrink-0"
                 onClick={options.onClose}
                 aria-label="Cerrar"
               >
@@ -262,11 +278,9 @@ export function CategoriesCatalogContent() {
             ) : null}
           </div>
         </div>
-      </CardHeader>
-      <CardContent className="min-h-0 flex-1 overflow-y-auto">
-        {canEdit ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium">Nombre</label>
               <Input
                 placeholder="Ej. Electrónica, Consultoría"
@@ -275,7 +289,7 @@ export function CategoriesCatalogContent() {
                 disabled={saving}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium">Descripción</label>
               <Input
                 placeholder="Opcional"
@@ -284,13 +298,9 @@ export function CategoriesCatalogContent() {
                 disabled={saving}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium">Tipo</label>
-              <Select
-                value={catType}
-                onValueChange={(v) => setCatType(v as CategoryType)}
-                disabled={saving}
-              >
+              <Select value={catType} onValueChange={(v) => setCatType(v as CategoryType)} disabled={saving}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -303,7 +313,7 @@ export function CategoriesCatalogContent() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium">Atributo de precio para extras</label>
               <p className="text-xs text-muted-foreground">
                 Ej. Tamaño en pizzas — los adicionales indexan precio por priceKey de sus valores.
@@ -326,9 +336,9 @@ export function CategoriesCatalogContent() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" size="sm" disabled={saving}>
-                {saving ? "Guardando..." : editingCategory ? "Actualizar" : "Agregar"}
+                {saving ? "Guardando…" : editingCategory ? "Actualizar" : "Agregar"}
               </Button>
               {editingCategory ? (
                 <Button type="button" variant="outline" size="sm" onClick={resetForm} disabled={saving}>
@@ -337,117 +347,131 @@ export function CategoriesCatalogContent() {
               ) : null}
             </div>
           </form>
-        ) : (
-          <p className="text-sm text-muted-foreground">Solo lectura. No tienes permiso para editar categorías.</p>
-        )}
-      </CardContent>
-    </Card>
-  );
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="flex min-w-0 gap-2 w-full h-full">
-      <Card className="flex min-w-0 flex-col w-full h-full border-none overflow-y-auto overflow-x-hidden">
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Tag className="h-5 w-5" />
-              Categorías
-            </div>
-            {canEdit ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex md:hidden"
-                onClick={openNewCategory}
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Nueva
-              </Button>
-            ) : null}
-          </CardTitle>
-          <CardDescription>
-            {canEdit
-              ? "Organiza productos y servicios del catálogo por categorías."
-              : "Solo lectura. No tienes permiso para editar categorías."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex min-w-0 flex-col flex-1 overflow-x-hidden">
+    <>
+      <OfferingsWorkspace sidePanel={canEdit ? renderFormPanel() : undefined}>
+        <OfferingsWorkspaceHeader
+          icon={Tag}
+          title="Categorías"
+          description={
+            canEdit
+              ? "Organiza productos y servicios del catálogo."
+              : "Solo lectura. No tienes permiso para editar categorías."
+          }
+          actions={
+            canEdit ? (
+              <div className="flex items-center gap-2">
+                {!loading && categories.length > 0 ? (
+                  <Badge variant="secondary" className="font-normal tabular-nums">
+                    {categories.length}
+                  </Badge>
+                ) : null}
+                <Button type="button" size="sm" className="md:hidden" onClick={openNewCategory}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Nueva
+                </Button>
+              </div>
+            ) : null
+          }
+        />
+
+        <OfferingsWorkspaceBody className="p-4 sm:p-5">
           {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
+            <OfferingsListSkeleton className="p-0" />
           ) : categories.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <Tag className="h-10 w-10 mx-auto mb-2 opacity-40" />
-              <p>No hay categorías creadas</p>
-              {canEdit ? (
-                <p className="text-xs mt-1">Usa el panel derecho o el botón Nueva para crear una.</p>
-              ) : null}
-            </div>
+            <OfferingsEmptyState
+              icon={Tag}
+              compact
+              title="Aún no hay categorías"
+              description={
+                canEdit
+                  ? "Crea una en el panel derecho o genera varias con IA."
+                  : "Cuando existan categorías, aparecerán aquí."
+              }
+              action={
+                canEdit ? (
+                  <Button type="button" size="sm" className="md:hidden" onClick={openNewCategory}>
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Nueva categoría
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
-            <div className="space-y-2">
-              {categories.map((cat) => (
-                <div
-                  key={cat._id}
-                  className={cn(
-                    "flex items-center justify-between rounded-lg border p-3",
-                    !cat.active && "opacity-50"
-                  )}
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm">{cat.name}</span>
-                      <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                        {CATEGORY_TYPES.find((t) => t.value === cat.type)?.label || cat.type}
-                      </span>
-                      {!cat.active && (
-                        <span className="text-xs px-1.5 py-0.5 rounded bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400">
-                          Inactiva
-                        </span>
-                      )}
-                    </div>
-                    {cat.description ? (
-                      <p className="text-xs text-muted-foreground mt-0.5 truncate">{cat.description}</p>
-                    ) : null}
-                  </div>
-                  {canEdit ? (
-                    <div className="flex items-center gap-1 ml-2 shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditCategory(cat)}
-                        aria-label={`Editar ${cat.name}`}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      {cat.active ? (
+            <ul className="space-y-2">
+              {categories.map((cat) => {
+                const isSelected = editingCategory?._id === cat._id;
+                return (
+                  <li
+                    key={cat._id}
+                    className={cn(
+                      "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
+                      !cat.active && "opacity-55",
+                      isSelected
+                        ? "border-primary/40 bg-primary/5"
+                        : "bg-background hover:bg-muted/30"
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left"
+                      onClick={() => (canEdit ? openEditCategory(cat) : undefined)}
+                      disabled={!canEdit}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium">{cat.name}</span>
+                        <Badge variant="secondary" className="text-[10px] font-normal">
+                          {CATEGORY_TYPES.find((t) => t.value === cat.type)?.label || cat.type}
+                        </Badge>
+                        {!cat.active ? (
+                          <Badge variant="destructive" className="text-[10px] font-normal">
+                            Inactiva
+                          </Badge>
+                        ) : null}
+                      </div>
+                      {cat.description ? (
+                        <p className="mt-1 truncate text-xs text-muted-foreground">{cat.description}</p>
+                      ) : null}
+                    </button>
+                    {canEdit ? (
+                      <div className="flex shrink-0 items-center gap-0.5">
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteTarget(cat)}
-                          aria-label={`Desactivar ${cat.name}`}
-                          disabled={deleting}
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => openEditCategory(cat)}
+                          aria-label={`Editar ${cat.name}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-            </div>
+                        {cat.active ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:text-destructive"
+                            onClick={() => setDeleteTarget(cat)}
+                            aria-label={`Desactivar ${cat.name}`}
+                            disabled={deleting}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </CardContent>
-      </Card>
-
-      {canEdit ? (
-        <div className="hidden md:block w-full max-w-[33vw] shrink-0 overflow-y-auto">
-          {renderFormCard()}
-        </div>
-      ) : null}
+        </OfferingsWorkspaceBody>
+      </OfferingsWorkspace>
 
       <AnimatePresence>
         {canEdit && mobilePanelOpen ? (
@@ -467,9 +491,9 @@ export function CategoriesCatalogContent() {
               animate={{ x: 0 }}
               exit={{ x: prefersReducedMotion ? 0 : "100%" }}
               transition={mobilePanelTransition}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-md md:hidden shadow-xl bg-background"
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-hidden border-l bg-background shadow-xl md:hidden"
             >
-              {renderFormCard({ className: "h-full rounded-none", onClose: () => setMobilePanelOpen(false) })}
+              {renderFormPanel({ onClose: () => setMobilePanelOpen(false) })}
             </motion.div>
           </>
         ) : null}
@@ -500,6 +524,6 @@ export function CategoriesCatalogContent() {
         cancelButtonText="Cancelar"
         loading={deleting}
       />
-    </div>
+    </>
   );
 }

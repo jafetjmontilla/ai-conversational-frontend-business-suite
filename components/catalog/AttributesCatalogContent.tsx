@@ -3,20 +3,27 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchApiV1, queries } from "@/lib/Fetching";
 import type { Business, Attribute, AttributeValue } from "@/lib/interfases";
 import { toast } from "sonner";
-import { Layers, Plus, X, Sparkles, Trash2, RotateCcw } from "lucide-react";
+import { Layers, Plus, X, Sparkles, Trash2 } from "lucide-react";
 import { useBusinessPermissions, useBusinessRole } from "@/lib/hooks/useAllowed";
-import { cn } from "@/lib/utils";
 import { OfferingsGenerateDialog } from "@/components/offerings/OfferingsGenerateDialog";
 import type { OfferingsImportDraft } from "@/lib/offerings/importTypes";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
+import { OfferingsEmptyState } from "@/components/offerings/OfferingsEmptyState";
+import { OfferingsListSkeleton } from "@/components/offerings/OfferingsListSkeleton";
+import {
+  OfferingsWorkspace,
+  OfferingsWorkspaceBody,
+  OfferingsWorkspaceHeader,
+} from "@/components/offerings/OfferingsWorkspace";
+import { OfferingArchivedSection } from "@/components/offerings/OfferingArchivedSection";
 
 type AttributeWithValues = Attribute & { values?: AttributeValue[] };
 
@@ -364,15 +371,11 @@ export function AttributesCatalogContent() {
   if (!businessId) return null;
   if (!canViewCurrentBusiness?.()) {
     return (
-      <div className="p-4 md:p-6 lg:p-8">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-muted-foreground">No tienes permiso para ver atributos.</p>
-            <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
-              Volver
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="rounded-xl border bg-card p-6">
+        <p className="text-muted-foreground">No tienes permiso para ver atributos.</p>
+        <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
+          Volver
+        </Button>
       </div>
     );
   }
@@ -382,31 +385,38 @@ export function AttributesCatalogContent() {
     ? { duration: 0 }
     : { type: "tween" as const, duration: 0.3, ease: [0.32, 0.72, 0, 1] as const };
 
-  const renderManageCard = (options?: { className?: string; onClose?: () => void }) => (
-    <Card id="card-right" className={cn("flex h-full flex-col border-none", options?.className)}>
-      <CardHeader className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="pt-12 pb-2">
-            <CardTitle>Gestionar atributos</CardTitle>
-            <CardDescription>Crea atributos y valores para generar variantes de producto.</CardDescription>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {canEdit && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setGenerateOpen(true)}>
-                <Sparkles className="h-4 w-4 mr-1" />
-                IA
-              </Button>
-            )}
-            {options?.onClose ? (
-            <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={options.onClose} aria-label="Cerrar">
+  const renderManagePanel = (options?: { onClose?: () => void }) => (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-sm font-semibold">Gestionar atributos</h3>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Crea atributos y valores para generar variantes de producto.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {canEdit ? (
+            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setGenerateOpen(true)}>
+              <Sparkles className="mr-1 h-3.5 w-3.5" />
+              IA
+            </Button>
+          ) : null}
+          {options?.onClose ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={options.onClose}
+              aria-label="Cerrar"
+            >
               <X className="h-4 w-4" />
             </Button>
-            ) : null}
-          </div>
+          ) : null}
         </div>
-      </CardHeader>
-      <CardContent className="min-h-0 flex-1 overflow-y-auto space-y-6">
-        <form onSubmit={handleCreateAttribute} className="space-y-3 rounded-lg border p-4">
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+        <form onSubmit={handleCreateAttribute} className="space-y-3 rounded-xl border bg-muted/20 p-4">
           <p className="text-sm font-medium">Nuevo atributo</p>
           <div className="space-y-2">
             <Label htmlFor="attrName">Nombre</Label>
@@ -418,28 +428,32 @@ export function AttributesCatalogContent() {
               disabled={saving}
             />
           </div>
-          {pendingValues.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Valores sugeridos: {pendingValues.join(", ")}
-            </p>
-          )}
+          {pendingValues.length > 0 ? (
+            <p className="text-xs text-muted-foreground">Valores sugeridos: {pendingValues.join(", ")}</p>
+          ) : null}
           <Button type="submit" size="sm" disabled={saving || !newAttrName.trim()}>
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="mr-1 h-4 w-4" />
             {saving ? "Guardando…" : "Crear atributo"}
           </Button>
         </form>
 
-        <form onSubmit={handleCreateValue} className="space-y-3 rounded-lg border p-4">
+        <form onSubmit={handleCreateValue} className="space-y-3 rounded-xl border bg-muted/20 p-4">
           <p className="text-sm font-medium">Agregar valor</p>
           <div className="space-y-2">
             <Label>Atributo</Label>
-            <Select value={newValueAttrId} onValueChange={setNewValueAttrId} disabled={saving || attributes.length === 0}>
+            <Select
+              value={newValueAttrId}
+              onValueChange={setNewValueAttrId}
+              disabled={saving || attributes.length === 0}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Seleccionar…" />
               </SelectTrigger>
               <SelectContent>
                 {attributes.map((a) => (
-                  <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>
+                  <SelectItem key={a._id} value={a._id}>
+                    {a.name}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -454,198 +468,181 @@ export function AttributesCatalogContent() {
               disabled={saving || attributes.length === 0}
             />
           </div>
-          <Button type="submit" size="sm" variant="outline" disabled={saving || !newValueAttrId || !newValueText.trim()}>
+          <Button
+            type="submit"
+            size="sm"
+            variant="outline"
+            disabled={saving || !newValueAttrId || !newValueText.trim()}
+          >
             Agregar valor
           </Button>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 
   return (
-    <div className="flex min-w-0 gap-2 w-full h-full">
-      <Card id="card-left" className="flex min-w-0 flex-col w-full h-full border-none overflow-y-auto overflow-x-hidden">
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Layers className="h-5 w-5" />
-              Atributos
-            </div>
-            {canEdit ? (
-              <Button type="button" variant="outline" size="sm" className="flex md:hidden" onClick={() => setMobilePanelOpen(true)}>
-                <Plus className="h-4 w-4 mr-1" />
-                Gestionar
-              </Button>
-            ) : null}
-          </CardTitle>
-          <CardDescription>
-            {canEdit
-              ? "Define atributos (ej. Color, Talla) y sus valores. Se usan al generar variantes en un producto."
-              : "Solo lectura. No tienes permiso para editar atributos."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex min-w-0 flex-col flex-1 overflow-x-hidden">
+    <>
+      <OfferingsWorkspace sidePanel={canEdit ? renderManagePanel() : undefined}>
+        <OfferingsWorkspaceHeader
+          icon={Layers}
+          title="Atributos"
+          description={
+            canEdit
+              ? "Define atributos (Color, Talla…) y valores para generar variantes."
+              : "Solo lectura. No tienes permiso para editar atributos."
+          }
+          actions={
+            canEdit ? (
+              <div className="flex items-center gap-2">
+                {!loading && attributes.length > 0 ? (
+                  <Badge variant="secondary" className="font-normal tabular-nums">
+                    {attributes.length}
+                  </Badge>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  className="md:hidden"
+                  onClick={() => setMobilePanelOpen(true)}
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Gestionar
+                </Button>
+              </div>
+            ) : null
+          }
+        />
+
+        <OfferingsWorkspaceBody className="p-4 sm:p-5">
           {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
+            <OfferingsListSkeleton className="p-0" />
           ) : attributes.length === 0 && !hasArchived ? (
-            <p className="text-muted-foreground py-6">
-              No hay atributos{canEdit ? ". Crea uno en el panel derecho." : " definidos."}
-            </p>
+            <OfferingsEmptyState
+              icon={Layers}
+              compact
+              title="Aún no hay atributos"
+              description={
+                canEdit
+                  ? "Crea uno en el panel derecho o genera varios con IA."
+                  : "Cuando existan atributos, aparecerán aquí."
+              }
+              action={
+                canEdit ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="md:hidden"
+                    onClick={() => setMobilePanelOpen(true)}
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Gestionar
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
             <>
-            {attributes.length > 0 ? (
-            <ul className="space-y-4">
-              {attributes.map((attr) => (
-                <li key={attr._id} className="border rounded-lg p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-medium">{attr.name}</div>
-                    {canEdit ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                        aria-label={`Eliminar atributo ${attr.name}`}
-                        disabled={saving || deleting || restoring}
-                        onClick={() =>
-                          setDeleteTarget({ type: "attribute", attributeId: attr._id, name: attr.name })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    ) : null}
-                  </div>
-                  <div className="text-sm text-muted-foreground mt-1 flex flex-wrap gap-2">
-                    {(attr.values || []).length === 0 ? (
-                      <span>Sin valores</span>
-                    ) : (
-                      (attr.values || []).map((v) => (
-                        <span
-                          key={v._id}
-                          className="bg-muted px-2 py-0.5 rounded inline-flex items-center gap-1"
-                          title={v.code ? `priceKey: ${v.code}` : undefined}
-                        >
-                          {v.value}
-                          {v.code && v.code !== v.value.toLowerCase().replace(/\s+/g, "_") ? (
-                            <span className="text-muted-foreground ml-1 text-xs">({v.code})</span>
-                          ) : null}
-                          {canEdit ? (
-                            <button
-                              type="button"
-                              className="ml-0.5 rounded p-0.5 text-muted-foreground hover:text-destructive hover:bg-background/80"
-                              aria-label={`Eliminar valor ${v.value}`}
-                              disabled={saving || deleting || restoring}
-                              onClick={() =>
-                                setDeleteTarget({
-                                  type: "value",
-                                  attributeId: attr._id,
-                                  valueId: v._id,
-                                  name: v.value,
-                                })
-                              }
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          ) : null}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            ) : (
-              <p className="text-muted-foreground py-4 text-sm">No hay atributos activos.</p>
-            )}
-
-            {hasArchived ? (
-              <div className="mt-8 border-t pt-6 space-y-4">
-                <div>
-                  <h3 className="text-sm font-medium">Archivados</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Elementos en uso que fueron ocultados. Puedes restaurarlos para usarlos de nuevo al crear variantes.
-                  </p>
-                </div>
-
-                {archivedAttributes.length > 0 ? (
-                  <ul className="space-y-3">
-                    {archivedAttributes.map((attr) => (
-                      <li key={attr._id} className="border border-dashed rounded-lg p-4 bg-muted/30">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="font-medium">{attr.name}</div>
-                            <p className="text-xs text-muted-foreground mt-0.5">Atributo archivado</p>
-                          </div>
-                          {canEdit ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="shrink-0"
-                              disabled={saving || deleting || restoring}
-                              onClick={() => void handleRestoreAttribute(attr._id, attr.name)}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                              Restaurar
-                            </Button>
-                          ) : null}
-                        </div>
-                        {(attr.values || []).length > 0 ? (
-                          <div className="text-sm text-muted-foreground mt-2 flex flex-wrap gap-2">
-                            {(attr.values || []).map((v) => (
-                              <span key={v._id} className="bg-muted px-2 py-0.5 rounded text-xs">
-                                {v.value}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                {archivedValues.length > 0 ? (
-                  <ul className="space-y-2">
-                    {archivedValues.map((v) => (
-                      <li
-                        key={v._id}
-                        className="flex items-center justify-between gap-2 border border-dashed rounded-lg px-3 py-2 bg-muted/30"
-                      >
-                        <div className="text-sm min-w-0">
-                          <span className="font-medium">{v.value}</span>
-                          <span className="text-muted-foreground"> · {v.attributeName}</span>
+              {attributes.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {attributes.map((attr) => (
+                    <li
+                      key={attr._id}
+                      className="rounded-xl border bg-background px-4 py-3.5 transition-colors hover:bg-muted/20"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-medium">{attr.name}</div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {(attr.values || []).length} valor
+                            {(attr.values || []).length === 1 ? "" : "es"}
+                          </p>
                         </div>
                         {canEdit ? (
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
-                            className="shrink-0"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                            aria-label={`Eliminar atributo ${attr.name}`}
                             disabled={saving || deleting || restoring}
-                            onClick={() => void handleRestoreValue(v._id, v.value)}
+                            onClick={() =>
+                              setDeleteTarget({
+                                type: "attribute",
+                                attributeId: attr._id,
+                                name: attr.name,
+                              })
+                            }
                           >
-                            <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                            Restaurar
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {(attr.values || []).length === 0 ? (
+                          <span className="text-xs text-muted-foreground">Sin valores</span>
+                        ) : (
+                          (attr.values || []).map((v) => (
+                            <span
+                              key={v._id}
+                              className="inline-flex items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-1 text-xs"
+                              title={v.code ? `priceKey: ${v.code}` : undefined}
+                            >
+                              {v.value}
+                              {v.code &&
+                              v.code !== v.value.toLowerCase().replace(/\s+/g, "_") ? (
+                                <span className="text-muted-foreground">({v.code})</span>
+                              ) : null}
+                              {canEdit ? (
+                                <button
+                                  type="button"
+                                  className="ml-0.5 rounded p-0.5 text-muted-foreground hover:bg-background/80 hover:text-destructive"
+                                  aria-label={`Eliminar valor ${v.value}`}
+                                  disabled={saving || deleting || restoring}
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      type: "value",
+                                      attributeId: attr._id,
+                                      valueId: v._id,
+                                      name: v.value,
+                                    })
+                                  }
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              ) : null}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-4 text-sm text-muted-foreground">No hay atributos activos.</p>
+              )}
+
+              <OfferingArchivedSection
+                canEdit={canEdit}
+                restoring={restoring || saving || deleting}
+                groups={archivedAttributes.map((attr) => ({
+                  id: attr._id,
+                  title: attr.name,
+                  values: (attr.values || []).map((v) => v.value),
+                  onRestore: () => void handleRestoreAttribute(attr._id, attr.name),
+                }))}
+                items={archivedValues.map((v) => ({
+                  id: v._id,
+                  title: v.value,
+                  subtitle: v.attributeName,
+                  onRestore: () => void handleRestoreValue(v._id, v.value),
+                }))}
+                description="Elementos en uso que fueron ocultados. Puedes restaurarlos para usarlos de nuevo al crear variantes."
+              />
             </>
           )}
-        </CardContent>
-      </Card>
-
-      {canEdit ? (
-        <div className="hidden md:block w-full max-w-[33vw] shrink-0 overflow-y-auto">
-          {renderManageCard()}
-        </div>
-      ) : null}
+        </OfferingsWorkspaceBody>
+      </OfferingsWorkspace>
 
       <AnimatePresence>
         {canEdit && mobilePanelOpen ? (
@@ -665,17 +662,15 @@ export function AttributesCatalogContent() {
               animate={{ x: 0 }}
               exit={{ x: prefersReducedMotion ? 0 : "100%" }}
               transition={mobilePanelTransition}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-md md:hidden shadow-xl"
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-hidden border-l bg-background shadow-xl md:hidden"
             >
-              {renderManageCard({
-                className: "h-full rounded-none border-0 border-l",
-                onClose: () => setMobilePanelOpen(false),
-              })}
+              {renderManagePanel({ onClose: () => setMobilePanelOpen(false) })}
             </motion.div>
           </>
         ) : null}
       </AnimatePresence>
-      {canEdit && (
+
+      {canEdit ? (
         <OfferingsGenerateDialog
           open={generateOpen}
           onOpenChange={setGenerateOpen}
@@ -685,7 +680,8 @@ export function AttributesCatalogContent() {
           description='Ej: "Color: Rojo, Azul, Verde | Talla: S, M, L"'
           onResult={handleGenerateResult}
         />
-      )}
+      ) : null}
+
       <ConfirmDeleteDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -712,6 +708,6 @@ export function AttributesCatalogContent() {
           )
         }
       />
-    </div>
+    </>
   );
 }

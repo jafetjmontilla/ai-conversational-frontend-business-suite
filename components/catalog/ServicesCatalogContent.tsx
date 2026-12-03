@@ -3,19 +3,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { InputSearch } from "@/components/InputSearch";
 import { fetchApiV1, queries } from "@/lib/Fetching";
 import type { Business, Service } from "@/lib/interfases";
 import { toast } from "sonner";
-import { Plus, Briefcase, Trash2, Settings2 } from "lucide-react";
+import { Briefcase, Plus, Settings2, Trash2 } from "lucide-react";
 import { useBusinessPermissions, useBusinessRole } from "@/lib/hooks/useAllowed";
 import { InventoryModeBadge } from "@/components/offerings/InventoryModeBadge";
 import { getServiceInventoryMode } from "@/lib/offerings/inventoryModeLabels";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { OfferingArchivedSection, offeringDeleteToast } from "@/components/offerings/OfferingArchivedSection";
+import { OfferingsEmptyState } from "@/components/offerings/OfferingsEmptyState";
+import { OfferingsListSkeleton } from "@/components/offerings/OfferingsListSkeleton";
+import {
+  OfferingsWorkspace,
+  OfferingsWorkspaceBody,
+  OfferingsWorkspaceHeader,
+  OfferingsWorkspaceToolbar,
+} from "@/components/offerings/OfferingsWorkspace";
 
 export function ServicesCatalogContent() {
   const params = useParams();
@@ -37,6 +45,7 @@ export function ServicesCatalogContent() {
   const [restoring, setRestoring] = useState(false);
 
   const businessIdDoc = business?._id;
+  const canEdit = !!canEditCurrentBusiness?.();
 
   useEffect(() => {
     if (!businessId) return;
@@ -60,7 +69,9 @@ export function ServicesCatalogContent() {
         if (!cancelled) toast.error("Error al cargar el negocio");
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [businessId]);
 
   useEffect(() => {
@@ -101,7 +112,9 @@ export function ServicesCatalogContent() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [businessIdDoc]);
 
   const filtered = useMemo(() => {
@@ -199,138 +212,174 @@ export function ServicesCatalogContent() {
     }
   };
 
-  const canEdit = !!canEditCurrentBusiness?.();
-
   if (!businessId) return null;
   if (!canViewCurrentBusiness?.()) {
     return (
-      <div className="p-4 md:p-6 lg:p-8">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-muted-foreground">No tienes permiso para ver los servicios de este negocio.</p>
-            <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
-              Volver
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="rounded-xl border bg-card p-6">
+        <p className="text-muted-foreground">No tienes permiso para ver los servicios de este negocio.</p>
+        <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
+          Volver
+        </Button>
       </div>
     );
   }
 
+  const newServiceButton = canEdit ? (
+    <Button asChild size="sm" disabled={!businessIdDoc || loading}>
+      <Link href={`/${businessId}/offerings/services/nuevo`}>
+        <Plus className="mr-1.5 h-4 w-4" />
+        Nuevo servicio
+      </Link>
+    </Button>
+  ) : null;
+
   return (
-    <div className="flex min-w-0 gap-2 w-full h-full">
-      <Card id="card-left" className="flex min-w-0 flex-col w-full h-full border-none overflow-y-auto overflow-x-hidden">
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Briefcase className="h-5 w-5" />
-              Servicios
-            </div>
-            {canEditCurrentBusiness?.() && (
-              <Button asChild size="sm" className="shrink-0" disabled={!businessIdDoc || loading}>
-                <Link href={`/${businessId}/offerings/services/nuevo`}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Agregar servicio
-                </Link>
-              </Button>
-            )}
-          </CardTitle>
-          <CardDescription>
-            Servicios independientes del inventario de productos. Cada servicio puede tener opciones con su precio.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex min-w-0 flex-col flex-1 overflow-x-hidden p-0 md:p-2">
-          <div className="p-2">
-            <InputSearch
-              placeholder="Buscar por nombre, descripción u opción"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full"
-            />
-          </div>
+    <>
+      <OfferingsWorkspace>
+        <OfferingsWorkspaceHeader
+          icon={Briefcase}
+          title="Servicios"
+          description="Ofertas independientes del stock de productos. Cada servicio puede tener opciones con precio."
+          actions={newServiceButton}
+        />
+        <OfferingsWorkspaceToolbar
+          meta={
+            !loading && services.length > 0 ? (
+              <Badge variant="secondary" className="font-normal tabular-nums">
+                {query.trim()
+                  ? `${filtered.length} de ${services.length}`
+                  : `${services.length} servicio${services.length === 1 ? "" : "s"}`}
+              </Badge>
+            ) : null
+          }
+        >
+          <InputSearch
+            placeholder="Buscar por nombre, descripción u opción…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full max-w-md"
+          />
+        </OfferingsWorkspaceToolbar>
+
+        <OfferingsWorkspaceBody>
           {loading ? (
-            <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
+            <OfferingsListSkeleton />
+          ) : filtered.length === 0 ? (
+            <OfferingsEmptyState
+              icon={Briefcase}
+              title={query.trim() ? "Sin resultados" : "Aún no hay servicios"}
+              description={
+                query.trim()
+                  ? "Prueba con otro nombre o descripción."
+                  : canEdit
+                    ? "Agrega un servicio para venderlo con opciones y precios propios."
+                    : "Cuando haya servicios en el catálogo, aparecerán aquí."
+              }
+              action={
+                !query.trim() && canEdit ? (
+                  <Button asChild size="sm" disabled={!businessIdDoc}>
+                    <Link href={`/${businessId}/offerings/services/nuevo`}>
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      Crear servicio
+                    </Link>
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[180px]">Servicio</TableHead>
-                  <TableHead className="min-w-[100px]">Inventario</TableHead>
-                  <TableHead className="min-w-[80px]">Opciones</TableHead>
-                  <TableHead className="min-w-[80px]">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      {query ? "Sin resultados con el filtro." : "No hay servicios. Agrega uno."}
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="min-w-[200px] pl-5">Servicio</TableHead>
+                    <TableHead className="min-w-[110px]">Inventario</TableHead>
+                    <TableHead className="min-w-[80px]">Opciones</TableHead>
+                    <TableHead className="min-w-[100px] pr-4 text-right">Acciones</TableHead>
                   </TableRow>
-                ) : (
-                  filtered.map((service) => {
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((service) => {
                     const mode = getServiceInventoryMode(service);
                     return (
-                    <TableRow key={service._id}>
-                      <TableCell>
-                        <Link
-                          href={`/${businessId}/offerings/services/${service._id}`}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          {service.name}
-                        </Link>
-                        {service.description && (
-                          <p className="text-xs text-muted-foreground truncate max-w-[200px]">{service.description}</p>
-                        )}
-                        <div className="flex flex-wrap gap-1 mt-0.5">
-                          {!service.status && (
-                            <span className="text-xs text-amber-600">Inactivo</span>
-                          )}
-                          {service.is_available === false && (
-                            <span className="text-xs text-muted-foreground">No disponible</span>
-                          )}
-                          {service.cost_review_pending && (
-                            <span className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 px-1.5 py-0.5 rounded">Revisar precios</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <InventoryModeBadge mode={mode} />
-                      </TableCell>
-                      <TableCell>{service.options?.length ?? 0}</TableCell>
-                      <TableCell className="flex gap-1">
-                        <Button asChild size="sm" variant="outline">
-                <Link href={`/${businessId}/offerings/services/${service._id}`}>
-                            <Settings2 className="h-3 w-3" />
-                          </Link>
-                        </Button>
-                        {canEdit && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setDeleteTarget(service)}
-                            className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
-                            disabled={deleting || restoring}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
+                      <TableRow key={service._id} className="group hover:bg-muted/40">
+                        <TableCell className="pl-5">
+                          <div className="flex items-start gap-3">
+                            <div className="mt-0.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex">
+                              <Briefcase className="h-3.5 w-3.5" aria-hidden />
+                            </div>
+                            <div className="min-w-0">
+                              <Link
+                                href={`/${businessId}/offerings/services/${service._id}`}
+                                className="font-medium text-foreground hover:text-primary hover:underline"
+                              >
+                                {service.name}
+                              </Link>
+                              {service.description ? (
+                                <p className="mt-0.5 max-w-[240px] truncate text-xs text-muted-foreground">
+                                  {service.description}
+                                </p>
+                              ) : null}
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {!service.status ? (
+                                  <Badge variant="outline" className="text-[10px] font-normal text-amber-700 dark:text-amber-400">
+                                    Inactivo
+                                  </Badge>
+                                ) : null}
+                                {service.is_available === false ? (
+                                  <Badge variant="secondary" className="text-[10px] font-normal">
+                                    No disponible
+                                  </Badge>
+                                ) : null}
+                                {service.cost_review_pending ? (
+                                  <Badge className="border-transparent bg-amber-100 text-[10px] font-normal text-amber-900 hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200">
+                                    Revisar precios
+                                  </Badge>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <InventoryModeBadge mode={mode} />
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-normal tabular-nums">
+                            {service.options?.length ?? 0}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="pr-4">
+                          <div className="flex justify-end gap-1">
+                            <Button asChild size="sm" variant="outline" className="h-8 w-8 p-0">
+                              <Link
+                                href={`/${businessId}/offerings/services/${service._id}`}
+                                aria-label={`Editar ${service.name}`}
+                              >
+                                <Settings2 className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                            {canEdit ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                                onClick={() => setDeleteTarget(service)}
+                                disabled={deleting || restoring}
+                                aria-label={`Eliminar ${service.name}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
                     );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          )}
-          {filtered.length > 0 && (
-            <div className="p-4 mt-2 bg-muted/50 rounded-lg text-sm">
-              Mostrando {filtered.length} servicios
+                  })}
+                </TableBody>
+              </Table>
             </div>
           )}
-          <div className="px-2 pb-4">
+
+          <div className="px-4 pb-5 sm:px-5">
             <OfferingArchivedSection
               canEdit={canEdit}
               restoring={restoring}
@@ -348,8 +397,9 @@ export function ServicesCatalogContent() {
               }))}
             />
           </div>
-        </CardContent>
-      </Card>
+        </OfferingsWorkspaceBody>
+      </OfferingsWorkspace>
+
       <ConfirmDeleteDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -360,11 +410,11 @@ export function ServicesCatalogContent() {
         title={`Eliminar servicio «${deleteTarget?.name ?? ""}»`}
         description={
           <>
-            Si no está en uso en facturas, se eliminará permanentemente con sus opciones. Si hay ventas registradas,
-            se archivará y dejará de aparecer en el catálogo activo.
+            Si no está en uso en facturas, se eliminará permanentemente con sus opciones. Si hay ventas
+            registradas, se archivará y dejará de aparecer en el catálogo activo.
           </>
         }
       />
-    </div>
+    </>
   );
 }

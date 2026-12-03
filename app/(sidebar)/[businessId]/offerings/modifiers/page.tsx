@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,12 +19,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { fetchApiV1, queries } from "@/lib/Fetching";
 import type { ModifierGroup } from "@/lib/interfases";
 import { toast } from "sonner";
-import { Layers, Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useBusinessPermissions, useBusinessRole } from "@/lib/hooks/useAllowed";
 import { useBusinessApps } from "@/lib/hooks/useBusinessApps";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { OfferingArchivedSection, offeringDeleteToast } from "@/components/offerings/OfferingArchivedSection";
 import type { ModifierCatalogItem } from "@/lib/interfases";
+import { OfferingsEmptyState } from "@/components/offerings/OfferingsEmptyState";
+import { OfferingsListSkeleton } from "@/components/offerings/OfferingsListSkeleton";
+import {
+  OfferingsWorkspace,
+  OfferingsWorkspaceBody,
+  OfferingsWorkspaceHeader,
+} from "@/components/offerings/OfferingsWorkspace";
 
 export default function ModifiersListPage() {
   const params = useParams();
@@ -80,7 +87,7 @@ export default function ModifiersListPage() {
   };
 
   useEffect(() => {
-    if (businessIdDoc) load();
+    if (businessIdDoc) void load();
   }, [businessIdDoc]);
 
   const handleCreate = async () => {
@@ -175,141 +182,153 @@ export default function ModifiersListPage() {
     }
   };
 
-  return (
-    <div className="space-y-6 p-1">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold flex items-center gap-2">
-            <Layers className="h-5 w-5" />
-            Modificadores y adicionales
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Grupos reutilizables de extras, opciones y complementos para productos y servicios.
-          </p>
-        </div>
-        {canEdit && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            Nuevo grupo
-          </Button>
-        )}
-      </div>
+  const selectionLabel = (g: ModifierGroup) => {
+    const sectionCount = g.sections?.length ?? 0;
+    if (sectionCount > 1) return `${sectionCount} secciones`;
+    if (sectionCount === 1) {
+      const s = g.sections![0];
+      return s.selectionType === "SINGLE" ? "Una" : `${s.minSelections}–${s.maxSelections}`;
+    }
+    return g.selectionType === "SINGLE" ? "Una" : `${g.minSelections}–${g.maxSelections}`;
+  };
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Grupos configurados</CardTitle>
-          <CardDescription>
-            Vincula estos grupos desde la ficha de cada producto o servicio.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+  const optionsCount = (g: ModifierGroup) => {
+    const fromSections = g.sections?.reduce((sum, s) => sum + (s.options?.length ?? 0), 0);
+    return fromSections && fromSections > 0 ? fromSections : g.options?.length ?? 0;
+  };
+
+  return (
+    <>
+      <OfferingsWorkspace>
+        <OfferingsWorkspaceHeader
+          icon={SlidersHorizontal}
+          title="Modificadores"
+          description="Grupos reutilizables de extras y complementos para productos y servicios."
+          actions={
+            canEdit ? (
+              <div className="flex items-center gap-2">
+                {!loading && groups.length > 0 ? (
+                  <Badge variant="secondary" className="font-normal tabular-nums">
+                    {groups.length}
+                  </Badge>
+                ) : null}
+                <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Nuevo grupo
+                </Button>
+              </div>
+            ) : null
+          }
+        />
+
+        <OfferingsWorkspaceBody>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Cargando…</p>
+            <OfferingsListSkeleton />
           ) : groups.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No hay grupos. Crea uno para empezar (ej. &quot;Salsas extra&quot;, &quot;Servicios VIP&quot;).
-            </p>
+            <OfferingsEmptyState
+              icon={SlidersHorizontal}
+              title="Aún no hay grupos"
+              description='Crea uno para empezar, por ejemplo «Salsas extra» o «Servicios VIP».'
+              action={
+                canEdit ? (
+                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Crear grupo
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nombre</TableHead>
-                  <TableHead>Selección</TableHead>
-                  <TableHead>Opciones</TableHead>
-                  <TableHead>Precio</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {groups.map((g) => (
-                  <TableRow key={g._id}>
-                    <TableCell className="font-medium">
-                      {g.name}
-                      {g.isRequired && (
-                        <span className="ml-2 text-xs text-muted-foreground">(obligatorio)</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {(() => {
-                        const sectionCount = g.sections?.length ?? 0;
-                        if (sectionCount > 1) {
-                          return `${sectionCount} secciones`;
-                        }
-                        if (sectionCount === 1) {
-                          const s = g.sections![0];
-                          return s.selectionType === "SINGLE"
-                            ? "Una"
-                            : `${s.minSelections}–${s.maxSelections}`;
-                        }
-                        return g.selectionType === "SINGLE"
-                          ? "Una"
-                          : `${g.minSelections}–${g.maxSelections}`;
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      {(() => {
-                        const fromSections = g.sections?.reduce(
-                          (sum, s) => sum + (s.options?.length ?? 0),
-                          0
-                        );
-                        return fromSections && fromSections > 0
-                          ? fromSections
-                          : g.options?.length ?? 0;
-                      })()}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {g.priceBehavior === "INCLUDED"
-                        ? `${g.includedQuantity} incl.`
-                        : "Adicional"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href={`/${businessId}/offerings/modifiers/${g._id}`}>
-                            <Pencil className="h-4 w-4 mr-1" />
-                            Editar
-                          </Link>
-                        </Button>
-                        {canEdit && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive"
-                            disabled={deleting || restoring}
-                            onClick={() => setDeleteTarget(g)}
-                            aria-label={`Eliminar ${g.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="min-w-[180px] pl-5">Nombre</TableHead>
+                    <TableHead>Selección</TableHead>
+                    <TableHead>Opciones</TableHead>
+                    <TableHead>Precio</TableHead>
+                    <TableHead className="pr-4 text-right">Acciones</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {groups.map((g) => (
+                    <TableRow key={g._id} className="hover:bg-muted/40">
+                      <TableCell className="pl-5">
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex">
+                            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+                          </div>
+                          <div>
+                            <div className="font-medium">{g.name}</div>
+                            {g.isRequired ? (
+                              <Badge variant="outline" className="mt-1 text-[10px] font-normal">
+                                Obligatorio
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{selectionLabel(g)}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="font-normal tabular-nums">
+                          {optionsCount(g)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {g.priceBehavior === "INCLUDED" ? `${g.includedQuantity} incl.` : "Adicional"}
+                      </TableCell>
+                      <TableCell className="pr-4 text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="outline" size="sm" className="h-8" asChild>
+                            <Link href={`/${businessId}/offerings/modifiers/${g._id}`}>
+                              <Pencil className="mr-1 h-3.5 w-3.5" />
+                              Editar
+                            </Link>
+                          </Button>
+                          {canEdit ? (
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              disabled={deleting || restoring}
+                              onClick={() => setDeleteTarget(g)}
+                              aria-label={`Eliminar ${g.name}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
-          <OfferingArchivedSection
-            canEdit={canEdit}
-            restoring={restoring}
-            groups={archivedGroups.map((g) => ({
-              id: g._id,
-              title: g.name,
-              values: (g.options ?? [])
-                .map((o) => o.catalogItem?.name)
-                .filter((n): n is string => Boolean(n)),
-              onRestore: () => void handleRestoreGroup(g._id, g.name),
-            }))}
-            items={archivedItems.map((item) => ({
-              id: item._id,
-              title: item.name,
-              subtitle: item.sku,
-              onRestore: () => void handleRestoreItem(item._id, item.name),
-            }))}
-            description="Grupos o extras archivados por estar en uso. Las referencias en productos y facturas se conservan."
-          />
-        </CardContent>
-      </Card>
+
+          <div className="px-4 pb-5 sm:px-5">
+            <OfferingArchivedSection
+              canEdit={canEdit}
+              restoring={restoring}
+              groups={archivedGroups.map((g) => ({
+                id: g._id,
+                title: g.name,
+                values: (g.options ?? [])
+                  .map((o) => o.catalogItem?.name)
+                  .filter((n): n is string => Boolean(n)),
+                onRestore: () => void handleRestoreGroup(g._id, g.name),
+              }))}
+              items={archivedItems.map((item) => ({
+                id: item._id,
+                title: item.name,
+                subtitle: item.sku,
+                onRestore: () => void handleRestoreItem(item._id, item.name),
+              }))}
+              description="Grupos o extras archivados por estar en uso. Las referencias en productos y facturas se conservan."
+            />
+          </div>
+        </OfferingsWorkspaceBody>
+      </OfferingsWorkspace>
 
       <ConfirmDeleteDialog
         open={deleteTarget !== null}
@@ -321,8 +340,8 @@ export default function ModifiersListPage() {
         title={`Eliminar grupo «${deleteTarget?.name ?? ""}»`}
         description={
           <>
-            Si no está vinculado a productos, servicios o facturas, se eliminará permanentemente. Si está en uso, se
-            archivará y dejará de aparecer al configurar nuevos artículos.
+            Si no está vinculado a productos, servicios o facturas, se eliminará permanentemente. Si está en
+            uso, se archivará y dejará de aparecer al configurar nuevos artículos.
           </>
         }
       />
@@ -343,12 +362,12 @@ export default function ModifiersListPage() {
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleCreate} disabled={creating}>
+            <Button onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
               {creating ? "Creando…" : "Crear y configurar"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

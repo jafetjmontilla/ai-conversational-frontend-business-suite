@@ -21,12 +21,16 @@ export function OfferingsLayoutToolbar({ businessId }: OfferingsLayoutToolbarPro
 
   return (
     <>
-      <div className="flex justify-end px-2 pb-2">
-        <Button size="sm" variant="outline" onClick={() => setWizardOpen(true)}>
-          <Sparkles className="h-4 w-4 mr-2" />
-          Importar con IA
-        </Button>
-      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-8 gap-1.5 border-dashed bg-background/60 hover:bg-background"
+        onClick={() => setWizardOpen(true)}
+      >
+        <Sparkles className="h-3.5 w-3.5 text-primary" />
+        <span className="hidden sm:inline">Importar con IA</span>
+        <span className="sm:hidden">IA</span>
+      </Button>
       <OfferingsImportWizard
         open={wizardOpen}
         onOpenChange={setWizardOpen}

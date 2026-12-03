@@ -3,20 +3,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { InputSearch } from "@/components/InputSearch";
 import { fetchApiV1, queries } from "@/lib/Fetching";
 import type { Business, Product } from "@/lib/interfases";
 import { toast } from "sonner";
-import { Plus, Package, Settings2 } from "lucide-react";
+import { MousePointerClick, Package, Plus, Settings2 } from "lucide-react";
 import { useBusinessPermissions, useBusinessRole } from "@/lib/hooks/useAllowed";
 import { InventoryModeBadge } from "@/components/offerings/InventoryModeBadge";
 import { getProductInventoryMode } from "@/lib/offerings/inventoryModeLabels";
 import { ProductFormPanel } from "@/components/catalog/ProductFormPanel";
 import { cn } from "@/lib/utils";
 import { OfferingArchivedSection } from "@/components/offerings/OfferingArchivedSection";
+import { OfferingsEmptyState } from "@/components/offerings/OfferingsEmptyState";
+import { OfferingsListSkeleton } from "@/components/offerings/OfferingsListSkeleton";
+import {
+  OfferingsSidePanelEmpty,
+  OfferingsWorkspace,
+  OfferingsWorkspaceBody,
+  OfferingsWorkspaceHeader,
+  OfferingsWorkspaceToolbar,
+} from "@/components/offerings/OfferingsWorkspace";
 import { formatMinor, toCurrencyCode } from "@/lib/money";
 
 type ProductWithVariants = Product & {
@@ -70,7 +79,9 @@ export function ProductsCatalogContent() {
         if (!cancelled) toast.error("Error al cargar el negocio");
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [businessId]);
 
   useEffect(() => {
@@ -104,7 +115,9 @@ export function ProductsCatalogContent() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [businessIdDoc]);
 
   const filtered = useMemo(() => {
@@ -115,7 +128,7 @@ export function ProductsCatalogContent() {
         p.name.toLowerCase().includes(q) ||
         (p.description && p.description.toLowerCase().includes(q)) ||
         (p.brand && p.brand.toLowerCase().includes(q)) ||
-        (p.variants?.some((v) => v.sku.toLowerCase().includes(q)))
+        p.variants?.some((v) => v.sku.toLowerCase().includes(q))
     );
   }, [products, query]);
 
@@ -218,6 +231,8 @@ export function ProductsCatalogContent() {
     ? { duration: 0 }
     : { type: "tween" as const, duration: 0.3, ease: [0.32, 0.72, 0, 1] as const };
 
+  const currency = toCurrencyCode(business?.billingBaseCurrency ?? business?.currency);
+
   const renderRightPanel = (options?: { className?: string; onClose?: () => void }) => {
     const handleClose = () => {
       closeRightPanel();
@@ -231,7 +246,7 @@ export function ProductsCatalogContent() {
           businessIdDoc={businessIdDoc}
           productId={selected?._id ?? null}
           canEdit={canEdit}
-          className={options?.className}
+          className={cn("h-full border-0 shadow-none rounded-none", options?.className)}
           onClose={options?.onClose ? handleClose : createOpen && !selected ? () => setCreateOpen(false) : undefined}
           onProductCreated={handleProductCreated}
           onProductUpdated={handleProductUpdated}
@@ -240,95 +255,109 @@ export function ProductsCatalogContent() {
       );
     }
     return (
-      <Card id="card-right" className={cn("flex h-full flex-col border-none", options?.className)}>
-        <CardContent className="flex flex-1 items-center justify-center p-6">
-          <p className="text-center text-muted-foreground text-sm">
-            {canEdit
-              ? "Selecciona un producto de la tabla o pulsa Nuevo para crear uno."
-              : "Selecciona un producto de la tabla."}
-          </p>
-        </CardContent>
-      </Card>
+      <OfferingsSidePanelEmpty
+        icon={MousePointerClick}
+        title="Detalle del producto"
+        description={
+          canEdit
+            ? "Selecciona una fila para editarla, o pulsa Nuevo para crear un producto."
+            : "Selecciona una fila de la tabla para ver el detalle."
+        }
+      />
     );
   };
 
   if (!businessId) return null;
   if (!canViewCurrentBusiness?.()) {
     return (
-      <div className="p-4 md:p-6 lg:p-8">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-muted-foreground">No tienes permiso para ver el inventario de este negocio.</p>
-            <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
-              Volver
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="rounded-xl border bg-card p-6">
+        <p className="text-muted-foreground">No tienes permiso para ver el inventario de este negocio.</p>
+        <Button variant="outline" className="mt-4" onClick={() => router.push("/businesses")}>
+          Volver
+        </Button>
       </div>
     );
   }
 
+  const newProductButton = canEdit ? (
+    <Button
+      type="button"
+      size="sm"
+      className="shrink-0"
+      disabled={!businessIdDoc || loading}
+      onClick={openNewProduct}
+    >
+      <Plus className="mr-1.5 h-4 w-4" />
+      Nuevo producto
+    </Button>
+  ) : null;
+
   return (
-    <div className="flex min-w-0 gap-2 w-full h-full">
-      <Card id="card-left" className="flex min-w-0 flex-col w-full h-full border-none overflow-y-auto overflow-x-hidden">
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Package className="h-5 w-5" />
-              Productos
-            </div>
-            {canEdit && (
-              <Button
-                type="button"
-                size="sm"
-                variant={createOpen && !selected ? "default" : "outline"}
-                className="shrink-0"
-                disabled={!businessIdDoc || loading}
-                onClick={openNewProduct}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Nuevo
-              </Button>
-            )}
-          </CardTitle>
-          <CardDescription>
-            Productos (maestro) y variantes (SKU). Haz clic en una fila para editar en el panel derecho.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex min-w-0 flex-col flex-1 overflow-x-hidden p-0 md:p-2">
-          <div className="p-2">
-            <InputSearch
-              placeholder="Buscar por nombre, descripción, marca o SKU"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full"
-            />
-          </div>
+    <>
+      <OfferingsWorkspace sidePanel={renderRightPanel()}>
+        <OfferingsWorkspaceHeader
+          icon={Package}
+          title="Productos"
+          description="Maestro y variantes (SKU). Haz clic en una fila para editar en el panel."
+          actions={newProductButton}
+        />
+        <OfferingsWorkspaceToolbar
+          meta={
+            !loading && products.length > 0 ? (
+              <Badge variant="secondary" className="font-normal tabular-nums">
+                {query.trim()
+                  ? `${filtered.length} de ${products.length}`
+                  : `${products.length} producto${products.length === 1 ? "" : "s"}`}
+              </Badge>
+            ) : null
+          }
+        >
+          <InputSearch
+            placeholder="Buscar por nombre, marca o SKU…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full max-w-md"
+          />
+        </OfferingsWorkspaceToolbar>
+
+        <OfferingsWorkspaceBody>
           {loading ? (
-            <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
+            <OfferingsListSkeleton />
+          ) : filtered.length === 0 ? (
+            <OfferingsEmptyState
+              icon={Package}
+              title={query.trim() ? "Sin resultados" : "Aún no hay productos"}
+              description={
+                query.trim()
+                  ? "Prueba con otro nombre, marca o SKU."
+                  : canEdit
+                    ? "Crea el primero o usa «Importar con IA» para cargar un catálogo rápido."
+                    : "Cuando haya productos en el catálogo, aparecerán aquí."
+              }
+              action={
+                !query.trim() && canEdit ? (
+                  <Button type="button" size="sm" disabled={!businessIdDoc} onClick={openNewProduct}>
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Crear producto
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[180px]">Producto</TableHead>
-                  <TableHead className="min-w-[100px]">Inventario</TableHead>
-                  <TableHead className="min-w-[120px]">Categoría</TableHead>
-                  <TableHead className="min-w-[90px]">Precio base</TableHead>
-                  <TableHead className="min-w-[80px]">Variantes</TableHead>
-                  <TableHead className="min-w-[56px] md:hidden">Editar</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                      {query ? "Sin resultados con el filtro." : "No hay productos. Pulsa Nuevo para crear uno."}
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="min-w-[200px] pl-5">Producto</TableHead>
+                    <TableHead className="min-w-[110px]">Inventario</TableHead>
+                    <TableHead className="min-w-[120px]">Categoría</TableHead>
+                    <TableHead className="min-w-[100px]">Precio base</TableHead>
+                    <TableHead className="min-w-[72px]">Variantes</TableHead>
+                    <TableHead className="min-w-[56px] pr-4 md:hidden">Editar</TableHead>
                   </TableRow>
-                ) : (
-                  filtered.map((product) => {
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((product) => {
                     const mode = getProductInventoryMode(product);
                     const totalStock = (product.variants ?? []).reduce(
                       (sum, v) => sum + (v.stock_quantity ?? 0),
@@ -339,38 +368,69 @@ export function ProductsCatalogContent() {
                       <TableRow
                         key={product._id}
                         className={cn(
-                          "md:cursor-pointer",
-                          isSelected && "bg-muted/50"
+                          "group transition-colors md:cursor-pointer",
+                          isSelected
+                            ? "bg-primary/5 hover:bg-primary/5"
+                            : "hover:bg-muted/40"
                         )}
                         onClick={() => {
-                          if (typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches) {
+                          if (
+                            typeof window !== "undefined" &&
+                            window.matchMedia("(min-width: 768px)").matches
+                          ) {
                             selectProduct(product);
                           }
                         }}
                       >
-                        <TableCell>
-                          <span className="font-medium">{product.name}</span>
-                          {product.description && (
-                            <p className="text-xs text-muted-foreground truncate max-w-[200px]">{product.description}</p>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-1 items-start">
-                            <InventoryModeBadge mode={mode} />
-                            {mode.key === "direct_stock" && (
-                              <span className="text-xs text-muted-foreground" title="Suma de stock en variantes">
-                                Stock: {totalStock}
+                        <TableCell className="pl-5">
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={cn(
+                                "mt-0.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex",
+                                isSelected && "bg-primary/10 text-primary"
+                              )}
+                            >
+                              <Package className="h-3.5 w-3.5" aria-hidden />
+                            </div>
+                            <div className="min-w-0">
+                              <span
+                                className={cn(
+                                  "font-medium",
+                                  isSelected && "text-foreground"
+                                )}
+                              >
+                                {product.name}
                               </span>
-                            )}
+                              {product.description ? (
+                                <p className="mt-0.5 max-w-[240px] truncate text-xs text-muted-foreground">
+                                  {product.description}
+                                </p>
+                              ) : null}
+                            </div>
                           </div>
                         </TableCell>
-                        <TableCell>{product.category?.name ?? "—"}</TableCell>
-                        <TableCell>{formatMinor(
-                          product.base_price_minor ?? 0,
-                          toCurrencyCode(business?.billingBaseCurrency ?? business?.currency)
-                        )}</TableCell>
-                        <TableCell>{product.variants?.length ?? 0}</TableCell>
-                        <TableCell className="md:hidden">
+                        <TableCell>
+                          <div className="flex flex-col items-start gap-1">
+                            <InventoryModeBadge mode={mode} />
+                            {mode.key === "direct_stock" ? (
+                              <span className="text-xs tabular-nums text-muted-foreground" title="Suma de stock en variantes">
+                                Stock {totalStock}
+                              </span>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {product.category?.name ?? "—"}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-sm">
+                          {formatMinor(product.base_price_minor ?? 0, currency)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-normal tabular-nums">
+                            {product.variants?.length ?? 0}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="pr-4 md:hidden">
                           <Button
                             type="button"
                             size="sm"
@@ -382,22 +442,18 @@ export function ProductsCatalogContent() {
                               selectProduct(product, true);
                             }}
                           >
-                            <Settings2 className="h-3 w-3" />
+                            <Settings2 className="h-3.5 w-3.5" />
                           </Button>
                         </TableCell>
                       </TableRow>
                     );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          )}
-          {filtered.length > 0 && (
-            <div className="p-4 mt-2 bg-muted/50 rounded-lg text-sm">
-              Mostrando {filtered.length} productos
+                  })}
+                </TableBody>
+              </Table>
             </div>
           )}
-          <div className="px-2 pb-4">
+
+          <div className="px-4 pb-5 sm:px-5">
             <OfferingArchivedSection
               canEdit={canEdit}
               restoring={restoring}
@@ -409,12 +465,8 @@ export function ProductsCatalogContent() {
               }))}
             />
           </div>
-        </CardContent>
-      </Card>
-
-      <div id="section-right" className="hidden md:block w-full max-w-[33vw] shrink-0 overflow-y-auto">
-        {renderRightPanel()}
-      </div>
+        </OfferingsWorkspaceBody>
+      </OfferingsWorkspace>
 
       <AnimatePresence>
         {mobilePanelOpen && (selected || createOpen) ? (
@@ -434,16 +486,16 @@ export function ProductsCatalogContent() {
               animate={{ x: 0 }}
               exit={{ x: prefersReducedMotion ? 0 : "100%" }}
               transition={mobilePanelTransition}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-md md:hidden shadow-xl"
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-hidden bg-background shadow-xl md:hidden"
             >
               {renderRightPanel({
-                className: "h-full rounded-none border-0 border-l",
+                className: "h-full rounded-none border-0",
                 onClose: closeRightPanel,
               })}
             </motion.div>
           </>
         ) : null}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

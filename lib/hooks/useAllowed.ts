@@ -229,6 +229,7 @@ export const useEmailPermissions = () => {
 /** Rutas que corresponden al sistema general (no a un negocio). */
 export const SYSTEM_PATH_SEGMENTS = [
   'dashboard', 'users', 'businesses', 'profile', 'notifications', 'theme-demo',
+  'docs', 'help',
   'login', 'register', 'register-invitation', 'forgot-password'
 ];
 

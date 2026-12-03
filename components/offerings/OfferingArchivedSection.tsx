@@ -35,38 +35,42 @@ export function OfferingArchivedSection({
   if (groups.length === 0 && items.length === 0) return null;
 
   return (
-    <div className="mt-8 border-t pt-6 space-y-4">
+    <div className="mt-6 space-y-4 border-t pt-5">
       <div>
         <h3 className="text-sm font-medium">Archivados</h3>
-        <p className="text-xs text-muted-foreground mt-1">{description}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
       </div>
 
       {groups.length > 0 ? (
-        <ul className="space-y-3">
+        <ul className="space-y-2.5">
           {groups.map((group) => (
-            <li key={group.id} className="border border-dashed rounded-lg p-4 bg-muted/30">
+            <li
+              key={group.id}
+              className="rounded-xl border border-dashed bg-muted/25 px-4 py-3.5"
+            >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-medium">{group.title}</div>
-                </div>
+                <div className="font-medium">{group.title}</div>
                 {canEdit ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="shrink-0"
+                    className="h-8 shrink-0"
                     disabled={restoring}
                     onClick={group.onRestore}
                   >
-                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                    <RotateCcw className="mr-1 h-3.5 w-3.5" />
                     Restaurar
                   </Button>
                 ) : null}
               </div>
               {group.values && group.values.length > 0 ? (
-                <div className="text-sm text-muted-foreground mt-2 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {group.values.map((v) => (
-                    <span key={v} className="bg-muted px-2 py-0.5 rounded text-xs">
+                    <span
+                      key={v}
+                      className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
+                    >
                       {v}
                     </span>
                   ))}
@@ -82,22 +86,24 @@ export function OfferingArchivedSection({
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between gap-2 border border-dashed rounded-lg px-3 py-2 bg-muted/30"
+              className="flex items-center justify-between gap-2 rounded-xl border border-dashed bg-muted/25 px-3.5 py-2.5"
             >
-              <div className="text-sm min-w-0">
+              <div className="min-w-0 text-sm">
                 <span className="font-medium">{item.title}</span>
-                {item.subtitle ? <span className="text-muted-foreground"> · {item.subtitle}</span> : null}
+                {item.subtitle ? (
+                  <span className="text-muted-foreground"> · {item.subtitle}</span>
+                ) : null}
               </div>
               {canEdit ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="shrink-0"
+                  className="h-8 shrink-0"
                   disabled={restoring}
                   onClick={item.onRestore}
                 >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" />
                   Restaurar
                 </Button>
               ) : null}
